@@ -178,7 +178,15 @@ QFrame#historyItem {
 }
 
 QFrame#historyItem:hover {
-    border-color: #334155;
+    border-color: #06b6d4;
+    background-color: #243049;
+}
+
+/* === Score Item === */
+QFrame#scoreItem {
+    background-color: #0d1320;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
 }
 
 /* === ScrollArea === */

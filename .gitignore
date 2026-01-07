@@ -1,22 +1,58 @@
 # Python
 __pycache__/
 *.py[cod]
+*.pyc
+*.pyo
+*.pyd
+.Python
 
 # Virtual env
 .venv/
 venv/
 ENV/
 env/
+env.bak/
+venv.bak/
 
 # IDE
 .idea/
 .vscode/
+*.swp
+*.swo
+*~
 
 # Builds / binaries
 dist/
 build/
 *.exe
+*.spec
+*.pkg
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# History and data
+history.json
+*.log
 
 # OS junk
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# Project specific
+data/*.pdf
+data/*.png
+data/*.txt
+!data/.gitkeep
+
+# Desktop build artifacts
+desktop/build/
+desktop/dist/
+desktop/__pycache__/
+desktop/*.spec
+
+# Documentation temp files
+documents/~$*

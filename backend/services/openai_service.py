@@ -80,11 +80,24 @@ class OpenAIService:
     "strengths": ["сильная сторона 1", "сильная сторона 2", ...],
     "weaknesses": ["слабая сторона 1", "слабая сторона 2", ...],
     "unique_offers": ["уникальное предложение 1", "уникальное предложение 2", ...],
+    "design_score": 8,
+    "trust_level": 7,
+    "ai_maturity_perception": 6,
+    "value_proposition_clarity": 8,
+    "enterprise_readiness_score": 7,
+    "ai_washing_risk": 3,
+    "automation_focus_areas": ["Аналитика", "Автоматизация процессов", ...],
+    "decision_maker_targeting": ["CEO", "CTO", ...],
+    "animation_potential": {
+    "score": 6,
+    "recommended_elements": ["AI pipeline", "Интерактивные дашборды", ...]
+    },
     "recommendations": ["рекомендация 1", "рекомендация 2", ...],
     "summary": "Краткое резюме анализа"
 }
 
 Важно:
+-visual_style_score и прочие оценки от 0 до 10
 - Каждый массив должен содержать 3-5 пунктов
 - Пиши на русском языке
 - Будь конкретен и практичен в рекомендациях"""
@@ -112,15 +125,36 @@ class OpenAIService:
             
             data = self._parse_json_response(content)
             
+            # Извлекаем animation_potential
+            animation_potential_data = data.get("animation_potential")
+            animation_potential = None
+            if animation_potential_data and isinstance(animation_potential_data, dict):
+                from backend.models.schemas import AnimationPotential
+                animation_potential = AnimationPotential(
+                    score=animation_potential_data.get("score", 0),
+                    recommended_elements=animation_potential_data.get("recommended_elements", [])
+                )
+            
             result = CompetitorAnalysis(
                 strengths=data.get("strengths", []),
                 weaknesses=data.get("weaknesses", []),
                 unique_offers=data.get("unique_offers", []),
                 recommendations=data.get("recommendations", []),
-                summary=data.get("summary", "")
+                summary=data.get("summary", ""),
+                # Новые поля
+                design_score=data.get("design_score"),
+                trust_level=data.get("trust_level"),
+                ai_maturity_perception=data.get("ai_maturity_perception"),
+                value_proposition_clarity=data.get("value_proposition_clarity"),
+                enterprise_readiness_score=data.get("enterprise_readiness_score"),
+                ai_washing_risk=data.get("ai_washing_risk"),
+                automation_focus_areas=data.get("automation_focus_areas", []),
+                decision_maker_targeting=data.get("decision_maker_targeting", []),
+                animation_potential=animation_potential
             )
             
             logger.info(f"  Результат: {len(result.strengths)} сильных, {len(result.weaknesses)} слабых сторон")
+            logger.info(f"  Оценки: дизайн={result.design_score}, доверие={result.trust_level}, AI зрелость={result.ai_maturity_perception}")
             logger.info("=" * 50)
             
             return result
@@ -146,12 +180,24 @@ class OpenAIService:
     "description": "Детальное описание того, что изображено",
     "marketing_insights": ["инсайт 1", "инсайт 2", ...],
     "visual_style_score": 7,
+    "design_score": 8,
+    "trust_level": 7,
+    "ai_maturity_perception": 6,
+    "value_proposition_clarity": 8,
+    "enterprise_readiness_score": 7,
+    "ai_washing_risk": 3,
     "visual_style_analysis": "Анализ визуального стиля конкурента",
+    "automation_focus_areas": ["Аналитика", "Автоматизация процессов", ...],
+    "decision_maker_targeting": ["CEO", "CTO", ...],
+    "animation_potential": {
+    "score": 6,
+    "recommended_elements": ["AI pipeline", "Интерактивные дашборды", ...]
+    },
     "recommendations": ["рекомендация 1", "рекомендация 2", ...]
 }
 
 Важно:
-- visual_style_score от 0 до 10
+- visual_style_score и прочие оценки от 0 до 10
 - Каждый массив должен содержать 3-5 пунктов
 - Пиши на русском языке
 - Оценивай: цветовую палитру, типографику, композицию, UX/UI элементы"""
@@ -192,16 +238,37 @@ class OpenAIService:
             
             data = self._parse_json_response(content)
             
+            # Извлекаем animation_potential
+            animation_potential_data = data.get("animation_potential")
+            animation_potential = None
+            if animation_potential_data and isinstance(animation_potential_data, dict):
+                from backend.models.schemas import AnimationPotential
+                animation_potential = AnimationPotential(
+                    score=animation_potential_data.get("score", 0),
+                    recommended_elements=animation_potential_data.get("recommended_elements", [])
+                )
+            
             result = ImageAnalysis(
                 description=data.get("description", ""),
                 marketing_insights=data.get("marketing_insights", []),
                 visual_style_score=data.get("visual_style_score", 5),
                 visual_style_analysis=data.get("visual_style_analysis", ""),
-                recommendations=data.get("recommendations", [])
+                recommendations=data.get("recommendations", []),
+                # Новые поля
+                design_score=data.get("design_score"),
+                trust_level=data.get("trust_level"),
+                ai_maturity_perception=data.get("ai_maturity_perception"),
+                value_proposition_clarity=data.get("value_proposition_clarity"),
+                enterprise_readiness_score=data.get("enterprise_readiness_score"),
+                ai_washing_risk=data.get("ai_washing_risk"),
+                automation_focus_areas=data.get("automation_focus_areas", []),
+                decision_maker_targeting=data.get("decision_maker_targeting", []),
+                animation_potential=animation_potential
             )
             
             logger.info(f"  Результат: оценка стиля {result.visual_style_score}/10")
             logger.info(f"  Инсайтов: {len(result.marketing_insights)}, рекомендаций: {len(result.recommendations)}")
+            logger.info(f"  Оценки: дизайн={result.design_score}, доверие={result.trust_level}")
             logger.info("=" * 50)
             
             return result
@@ -278,6 +345,18 @@ class OpenAIService:
     "strengths": ["сильная сторона 1", "сильная сторона 2", ...],
     "weaknesses": ["слабая сторона 1", "слабая сторона 2", ...],
     "unique_offers": ["уникальное предложение/фича 1", "уникальное предложение/фича 2", ...],
+    "design_score": 8,
+    "trust_level": 7,
+    "ai_maturity_perception": 6,
+    "value_proposition_clarity": 8,
+    "enterprise_readiness_score": 7,
+    "ai_washing_risk": 3,
+    "automation_focus_areas": ["Аналитика", "Автоматизация процессов", ...],
+    "decision_maker_targeting": ["CEO", "CTO", ...],
+    "animation_potential": {
+    "score": 6,
+    "recommended_elements": ["AI pipeline", "Интерактивные дашборды", ...]
+    },
     "recommendations": ["рекомендация 1", "рекомендация 2", ...],
     "summary": "Комплексное резюме анализа сайта конкурента"
 }
@@ -291,6 +370,7 @@ class OpenAIService:
 - Технологичность и современность дизайна
 
 Важно:
+-visual_style_score и прочие оценки от 0 до 10
 - Каждый массив должен содержать 4-6 конкретных пунктов
 - Пиши на русском языке
 - Будь конкретен и практичен
@@ -332,12 +412,32 @@ class OpenAIService:
             
             data = self._parse_json_response(content)
             
+            # Извлекаем animation_potential
+            animation_potential_data = data.get("animation_potential")
+            animation_potential = None
+            if animation_potential_data and isinstance(animation_potential_data, dict):
+                from backend.models.schemas import AnimationPotential
+                animation_potential = AnimationPotential(
+                    score=animation_potential_data.get("score", 0),
+                    recommended_elements=animation_potential_data.get("recommended_elements", [])
+                )
+            
             result = CompetitorAnalysis(
                 strengths=data.get("strengths", []),
                 weaknesses=data.get("weaknesses", []),
                 unique_offers=data.get("unique_offers", []),
                 recommendations=data.get("recommendations", []),
-                summary=data.get("summary", "")
+                summary=data.get("summary", ""),
+                # Новые поля
+                design_score=data.get("design_score"),
+                trust_level=data.get("trust_level"),
+                ai_maturity_perception=data.get("ai_maturity_perception"),
+                value_proposition_clarity=data.get("value_proposition_clarity"),
+                enterprise_readiness_score=data.get("enterprise_readiness_score"),
+                ai_washing_risk=data.get("ai_washing_risk"),
+                automation_focus_areas=data.get("automation_focus_areas", []),
+                decision_maker_targeting=data.get("decision_maker_targeting", []),
+                animation_potential=animation_potential
             )
             
             logger.info(f"  Результат:")
@@ -345,6 +445,7 @@ class OpenAIService:
             logger.info(f"    - Слабых сторон: {len(result.weaknesses)}")
             logger.info(f"    - УТП: {len(result.unique_offers)}")
             logger.info(f"    - Рекомендаций: {len(result.recommendations)}")
+            logger.info(f"  Оценки: дизайн={result.design_score}, доверие={result.trust_level}, AI зрелость={result.ai_maturity_perception}")
             logger.info(f"  Резюме: {result.summary[:100]}...")
             logger.info("=" * 50)
             

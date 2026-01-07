@@ -42,16 +42,20 @@ def build_exe():
         # Иконка (если есть)
         # "--icon", "icon.ico",
         
-        # Добавляем файлы
-        "--add-data", f"styles.py{os.pathsep}.",
-        "--add-data", f"api_client.py{os.pathsep}.",
-        
         # Скрытые импорты
         "--hidden-import", "PyQt6",
         "--hidden-import", "PyQt6.QtCore",
         "--hidden-import", "PyQt6.QtWidgets",
         "--hidden-import", "PyQt6.QtGui",
         "--hidden-import", "requests",
+        "--hidden-import", "styles",
+        "--hidden-import", "api_client",
+        
+        # Исключаем ненужные модули для уменьшения размера
+        "--exclude-module", "matplotlib",
+        "--exclude-module", "numpy",
+        "--exclude-module", "pandas",
+        "--exclude-module", "scipy",
         
         # Главный файл
         "main.py"

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import List
 
 from backend.config import settings
-from backend.models.schemas import HistoryItem
+from backend.models.schemas import HistoryItem, CompetitorAnalysis, ImageAnalysis, ParsedContent
 
 # Логгер для сервиса
 logger = logging.getLogger("competitor_monitor.history")
@@ -72,7 +72,10 @@ class HistoryService:
         self,
         request_type: str,
         request_summary: str,
-        response_summary: str
+        response_summary: str,
+        full_analysis: CompetitorAnalysis = None,
+        full_image_analysis: ImageAnalysis = None,
+        full_parsed_content: ParsedContent = None
     ) -> HistoryItem:
         """Добавить запись в историю"""
         logger.info(f"📝 Добавление записи в историю")
@@ -82,12 +85,24 @@ class HistoryService:
         
         history = self._load_history()
         
+        # Сериализуем полные данные (поддержка Pydantic v1 и v2)
+        def serialize_model(model):
+            if model is None:
+                return None
+            if hasattr(model, 'model_dump'):
+                return model.model_dump()  # Pydantic v2
+            else:
+                return model.dict()  # Pydantic v1
+        
         item = {
             "id": str(uuid.uuid4()),
             "timestamp": datetime.now().isoformat(),
             "request_type": request_type,
             "request_summary": request_summary[:200],
-            "response_summary": response_summary[:500]
+            "response_summary": response_summary[:500],
+            "full_analysis": serialize_model(full_analysis),
+            "full_image_analysis": serialize_model(full_image_analysis),
+            "full_parsed_content": serialize_model(full_parsed_content)
         }
         
         # Добавляем в начало
@@ -107,12 +122,57 @@ class HistoryService:
         
         return HistoryItem(**item)
     
+    def get_entry(self, entry_id: str) -> HistoryItem:
+        """Получить конкретную запись истории по ID"""
+        logger.info(f"📋 Получение записи истории: {entry_id[:8]}...")
+        history = self._load_history()
+        
+        for item in history:
+            if item.get("id") == entry_id:
+                logger.info(f"  ✓ Запись найдена")
+                # Преобразуем полные данные обратно в объекты
+                if item.get("full_analysis"):
+                    item["full_analysis"] = CompetitorAnalysis(**item["full_analysis"])
+                if item.get("full_image_analysis"):
+                    item["full_image_analysis"] = ImageAnalysis(**item["full_image_analysis"])
+                if item.get("full_parsed_content"):
+                    parsed_data = item["full_parsed_content"]
+                    if parsed_data.get("analysis"):
+                        parsed_data["analysis"] = CompetitorAnalysis(**parsed_data["analysis"])
+                    item["full_parsed_content"] = ParsedContent(**parsed_data)
+                return HistoryItem(**item)
+        
+        logger.warning(f"  ✗ Запись не найдена")
+        raise ValueError(f"Запись с ID {entry_id} не найдена")
+    
     def get_history(self) -> List[HistoryItem]:
         """Получить всю историю"""
         logger.info("📋 Получение истории")
         history = self._load_history()
         logger.info(f"  Записей: {len(history)}")
-        return [HistoryItem(**item) for item in history]
+        
+        # Преобразуем dict в объекты, обрабатывая полные данные
+        items = []
+        for item in history:
+            try:
+                # Преобразуем полные данные обратно в объекты
+                if item.get("full_analysis"):
+                    item["full_analysis"] = CompetitorAnalysis(**item["full_analysis"])
+                if item.get("full_image_analysis"):
+                    item["full_image_analysis"] = ImageAnalysis(**item["full_image_analysis"])
+                if item.get("full_parsed_content"):
+                    parsed_data = item["full_parsed_content"]
+                    if parsed_data.get("analysis"):
+                        parsed_data["analysis"] = CompetitorAnalysis(**parsed_data["analysis"])
+                    item["full_parsed_content"] = ParsedContent(**parsed_data)
+                items.append(HistoryItem(**item))
+            except Exception as e:
+                logger.warning(f"Ошибка при загрузке записи {item.get('id', 'unknown')}: {e}")
+                # Создаём запись без полных данных
+                item_clean = {k: v for k, v in item.items() if not k.startswith("full_")}
+                items.append(HistoryItem(**item_clean))
+        
+        return items
     
     def clear_history(self):
         """Очистить историю"""

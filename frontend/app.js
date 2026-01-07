@@ -83,6 +83,11 @@ const api = {
         return response.json();
     },
     
+    async getHistoryEntry(entryId) {
+        const response = await fetch(`${this.baseUrl}/history/${entryId}`);
+        return response.json();
+    },
+    
     async clearHistory() {
         const response = await fetch(`${this.baseUrl}/history`, {
             method: 'DELETE'
@@ -105,6 +110,9 @@ const ui = {
     
     showTab(tabId) {
         state.currentTab = tabId;
+        
+        // Скрываем результаты предыдущего анализа при переключении вкладок
+        this.hideResults();
         
         // Update navigation
         elements.navButtons.forEach(btn => {
@@ -148,9 +156,13 @@ const ui = {
     
     renderTextAnalysis(analysis) {
         return `
+            ${this.renderScoresSection(analysis)}
             ${this.renderResultBlock('Сильные стороны', analysis.strengths, 'strengths')}
             ${this.renderResultBlock('Слабые стороны', analysis.weaknesses, 'weaknesses')}
             ${this.renderResultBlock('Уникальные предложения', analysis.unique_offers, 'unique')}
+            ${this.renderResultBlock('Области фокуса автоматизации', analysis.automation_focus_areas, 'automation')}
+            ${this.renderResultBlock('Целевые лица, принимающие решения', analysis.decision_maker_targeting, 'decision')}
+            ${this.renderAnimationPotential(analysis.animation_potential)}
             ${this.renderResultBlock('Рекомендации', analysis.recommendations, 'recommendations')}
             ${analysis.summary ? `
                 <div class="result-block result-summary">
@@ -199,7 +211,11 @@ const ui = {
                 <p>${analysis.visual_style_analysis}</p>
             </div>
             
+            ${this.renderScoresSection(analysis)}
             ${this.renderResultBlock('Маркетинговые инсайты', analysis.marketing_insights, 'insights')}
+            ${this.renderResultBlock('Области фокуса автоматизации', analysis.automation_focus_areas, 'automation')}
+            ${this.renderResultBlock('Целевые лица, принимающие решения', analysis.decision_maker_targeting, 'decision')}
+            ${this.renderAnimationPotential(analysis.animation_potential)}
             ${this.renderResultBlock('Рекомендации', analysis.recommendations, 'recommendations')}
         `;
     },
@@ -234,7 +250,9 @@ const ui = {
             weaknesses: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
             unique: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
             recommendations: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
-            insights: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'
+            insights: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+            automation: '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+            decision: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'
         };
         
         return `
@@ -248,6 +266,89 @@ const ui = {
                 <ul>
                     ${items.map(item => `<li>${item}</li>`).join('')}
                 </ul>
+            </div>
+        `;
+    },
+    
+    renderScoresSection(analysis) {
+        const scores = [];
+        
+        if (analysis.design_score !== null && analysis.design_score !== undefined) {
+            scores.push({ label: 'Оценка дизайна', value: analysis.design_score });
+        }
+        if (analysis.trust_level !== null && analysis.trust_level !== undefined) {
+            scores.push({ label: 'Уровень доверия', value: analysis.trust_level });
+        }
+        if (analysis.ai_maturity_perception !== null && analysis.ai_maturity_perception !== undefined) {
+            scores.push({ label: 'Восприятие зрелости AI', value: analysis.ai_maturity_perception });
+        }
+        if (analysis.value_proposition_clarity !== null && analysis.value_proposition_clarity !== undefined) {
+            scores.push({ label: 'Ясность ценностного предложения', value: analysis.value_proposition_clarity });
+        }
+        if (analysis.enterprise_readiness_score !== null && analysis.enterprise_readiness_score !== undefined) {
+            scores.push({ label: 'Готовность к enterprise', value: analysis.enterprise_readiness_score });
+        }
+        if (analysis.ai_washing_risk !== null && analysis.ai_washing_risk !== undefined) {
+            scores.push({ label: 'Риск AI washing', value: analysis.ai_washing_risk });
+        }
+        
+        if (scores.length === 0) return '';
+        
+        return `
+            <div class="result-block scores-grid">
+                <h3>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                    </svg>
+                    Оценки и метрики
+                </h3>
+                <div class="scores-container">
+                    ${scores.map(score => {
+                        const percent = (score.value / 10) * 100;
+                        return `
+                            <div class="score-item">
+                                <div class="score-item-header">
+                                    <span class="score-item-label">${score.label}</span>
+                                    <span class="score-item-value">${score.value}/10</span>
+                                </div>
+                                <div class="score-bar">
+                                    <div class="score-fill" style="width: ${percent}%"></div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+    },
+    
+    renderAnimationPotential(animationPotential) {
+        if (!animationPotential) return '';
+        
+        const percent = (animationPotential.score / 10) * 100;
+        
+        return `
+            <div class="result-block">
+                <h3>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                    </svg>
+                    Потенциал анимации
+                </h3>
+                <div class="score-display">
+                    <span class="score-value">${animationPotential.score}/10</span>
+                    <div class="score-bar">
+                        <div class="score-fill" style="width: ${percent}%"></div>
+                    </div>
+                </div>
+                ${animationPotential.recommended_elements && animationPotential.recommended_elements.length > 0 ? `
+                    <div style="margin-top: 12px;">
+                        <strong style="color: var(--text-primary);">Рекомендуемые элементы:</strong>
+                        <ul style="margin-top: 8px;">
+                            ${animationPotential.recommended_elements.map(item => `<li>${item}</li>`).join('')}
+                        </ul>
+                    </div>
+                ` : ''}
             </div>
         `;
     },
@@ -297,7 +398,7 @@ const ui = {
             });
             
             return `
-                <div class="history-item">
+                <div class="history-item clickable" data-entry-id="${item.id}">
                     <div class="history-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             ${icons[item.request_type] || icons.text}
@@ -308,9 +409,22 @@ const ui = {
                         <div class="history-summary">${item.request_summary}</div>
                     </div>
                     <div class="history-time">${timeStr}</div>
+                    <div class="history-arrow">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="9 18 15 12 9 6"/>
+                        </svg>
+                    </div>
                 </div>
             `;
         }).join('');
+        
+        // Добавляем обработчики клика
+        elements.historyList.querySelectorAll('.history-item.clickable').forEach(item => {
+            item.addEventListener('click', () => {
+                const entryId = item.dataset.entryId;
+                handlers.handleHistoryItemClick(entryId);
+            });
+        });
     }
 };
 
@@ -462,6 +576,30 @@ const handlers = {
     },
     
     // History
+    async handleHistoryItemClick(entryId) {
+        ui.showLoading();
+        
+        try {
+            const entry = await api.getHistoryEntry(entryId);
+            
+            // Определяем тип анализа и отображаем соответствующий результат
+            if (entry.request_type === 'text' && entry.full_analysis) {
+                ui.showResults(ui.renderTextAnalysis(entry.full_analysis));
+            } else if (entry.request_type === 'image' && entry.full_image_analysis) {
+                ui.showResults(ui.renderImageAnalysis(entry.full_image_analysis));
+            } else if (entry.request_type === 'parse' && entry.full_parsed_content) {
+                ui.showResults(ui.renderParsedContent(entry.full_parsed_content));
+            } else {
+                ui.showError('Полные данные анализа недоступны для этой записи');
+            }
+        } catch (error) {
+            console.error('Failed to load history entry:', error);
+            ui.showError('Не удалось загрузить запись из истории');
+        } finally {
+            ui.hideLoading();
+        }
+    },
+    
     async handleClearHistory() {
         if (!confirm('Вы уверены, что хотите очистить историю?')) {
             return;

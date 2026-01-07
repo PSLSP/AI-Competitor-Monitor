@@ -75,6 +75,10 @@ class APIClient:
         """Получить историю запросов"""
         return self._request("GET", "/history")
     
+    def get_history_entry(self, entry_id: str) -> Dict[str, Any]:
+        """Получить конкретную запись истории по ID"""
+        return self._request("GET", f"/history/{entry_id}")
+    
     def clear_history(self) -> Dict[str, Any]:
         """Очистить историю"""
         return self._request("DELETE", "/history")

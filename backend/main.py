@@ -19,7 +19,8 @@ from backend.models.schemas import (
     ParseDemoRequest,
     ParseDemoResponse,
     ParsedContent,
-    HistoryResponse
+    HistoryResponse,
+    HistoryItem
 )
 from backend.services.openai_service import openai_service
 from backend.services.parser_service import parser_service
@@ -133,7 +134,8 @@ async def analyze_text(request: TextAnalysisRequest):
         history_service.add_entry(
             request_type="text",
             request_summary=request.text[:100] + "..." if len(request.text) > 100 else request.text,
-            response_summary=analysis.summary
+            response_summary=analysis.summary,
+            full_analysis=analysis
         )
         
         logger.info("  ✅ УСПЕХ: Анализ текста завершён")
@@ -199,7 +201,8 @@ async def analyze_image(file: UploadFile = File(...)):
         history_service.add_entry(
             request_type="image",
             request_summary=f"Изображение: {file.filename}",
-            response_summary=analysis.description[:200] if analysis.description else "Анализ изображения"
+            response_summary=analysis.description[:200] if analysis.description else "Анализ изображения",
+            full_image_analysis=analysis
         )
         
         logger.info("  ✅ УСПЕХ: Анализ изображения завершён")
@@ -288,7 +291,8 @@ async def parse_demo(request: ParseDemoRequest):
         history_service.add_entry(
             request_type="parse",
             request_summary=f"URL: {request.url}",
-            response_summary=analysis.summary[:100] if analysis.summary else f"Title: {title or 'N/A'}"
+            response_summary=analysis.summary[:100] if analysis.summary else f"Title: {title or 'N/A'}",
+            full_parsed_content=parsed_content
         )
         
         total_elapsed = time.time() - total_start
@@ -322,6 +326,21 @@ async def get_history():
         items=items,
         total=len(items)
     )
+
+
+@app.get("/history/{entry_id}", response_model=HistoryItem)
+async def get_history_entry(entry_id: str):
+    """
+    Получить конкретную запись истории по ID
+    """
+    logger.info(f"📋 API: Получение записи истории: {entry_id[:8]}...")
+    try:
+        item = history_service.get_entry(entry_id)
+        logger.info(f"  ✓ Запись найдена")
+        return item
+    except ValueError as e:
+        logger.warning(f"  ✗ {e}")
+        raise HTTPException(status_code=404, detail=str(e))
 
 
 @app.delete("/history")

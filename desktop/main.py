@@ -1,5 +1,6 @@
 """
 Мониторинг конкурентов - Desktop приложение на PyQt6
+Полная версия с поддержкой всех полей анализа
 """
 import sys
 import os
@@ -8,10 +9,10 @@ from datetime import datetime
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QTextEdit, QLineEdit, QFrame, QScrollArea,
-    QFileDialog, QStackedWidget, QSplitter, QMessageBox, QProgressBar
+    QFileDialog, QStackedWidget, QMessageBox, QProgressBar, QGridLayout
 )
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QSize
-from PyQt6.QtGui import QPixmap, QFont, QIcon, QDragEnterEvent, QDropEvent
+from PyQt6.QtGui import QPixmap, QFont, QDragEnterEvent, QDropEvent
 
 from styles import DARK_THEME
 from api_client import api_client
@@ -119,6 +120,49 @@ class DropZone(QFrame):
         self.icon_label.show()
         self.text_label.setText("Перетащите изображение или нажмите для выбора")
         self.hint_label.setText("PNG, JPG, GIF, WEBP до 10MB")
+
+
+class ScoreWidget(QFrame):
+    """Виджет для отображения оценки"""
+    def __init__(self, label: str, value: int):
+        super().__init__()
+        self.setObjectName("scoreItem")
+        
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 12, 12, 12)
+        
+        header = QHBoxLayout()
+        
+        label_widget = QLabel(label)
+        label_widget.setStyleSheet("color: #94a3b8; font-size: 13px;")
+        
+        value_widget = QLabel(f"{value}/10")
+        value_widget.setStyleSheet("color: #22d3ee; font-size: 16px; font-weight: bold; font-family: 'Courier New';")
+        
+        header.addWidget(label_widget)
+        header.addStretch()
+        header.addWidget(value_widget)
+        
+        # Прогресс-бар
+        progress = QProgressBar()
+        progress.setRange(0, 10)
+        progress.setValue(value)
+        progress.setFormat("")
+        progress.setStyleSheet("""
+            QProgressBar {
+                background-color: #0d1320;
+                border: none;
+                border-radius: 3px;
+                height: 6px;
+            }
+            QProgressBar::chunk {
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #06b6d4, stop:1 #22d3ee);
+                border-radius: 3px;
+            }
+        """)
+        
+        layout.addLayout(header)
+        layout.addWidget(progress)
 
 
 class ResultBlock(QFrame):
@@ -262,6 +306,7 @@ class MainWindow(QMainWindow):
         
         self.results_widget = QWidget()
         self.results_layout = QVBoxLayout(self.results_widget)
+        self.results_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.results_scroll.setWidget(self.results_widget)
         
         content_layout.addWidget(self.results_scroll)
@@ -445,7 +490,14 @@ class MainWindow(QMainWindow):
             btn.setChecked(i == index)
         
         self.stacked_widget.setCurrentIndex(index)
+        
+        # Скрываем результаты при переключении вкладок
         self.results_scroll.hide()
+        # Очищаем результаты
+        while self.results_layout.count():
+            child = self.results_layout.takeAt(0)
+            if child.widget():
+                child.widget().deleteLater()
         
         # Загружаем историю при переключении на вкладку
         if index == 3:
@@ -480,6 +532,97 @@ class MainWindow(QMainWindow):
         self.analyze_image_btn.setEnabled(True)
         self.parse_btn.setEnabled(True)
     
+    def render_scores_section(self, analysis: dict) -> QFrame:
+        """Отображение секции оценок"""
+        scores_frame = QFrame()
+        scores_frame.setObjectName("resultBlock")
+        scores_frame.setStyleSheet("QFrame#resultBlock { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(6, 182, 212, 0.05), stop:1 rgba(139, 92, 246, 0.05)); }")
+        
+        layout = QVBoxLayout(scores_frame)
+        layout.setContentsMargins(16, 12, 16, 12)
+        
+        title = QLabel("⭐ Оценки и метрики")
+        title.setObjectName("sectionTitle")
+        layout.addWidget(title)
+        
+        scores_grid = QGridLayout()
+        scores_grid.setSpacing(12)
+        
+        score_fields = [
+            ("Оценка дизайна", "design_score"),
+            ("Уровень доверия", "trust_level"),
+            ("Восприятие зрелости AI", "ai_maturity_perception"),
+            ("Ясность ценностного предложения", "value_proposition_clarity"),
+            ("Готовность к enterprise", "enterprise_readiness_score"),
+            ("Риск AI washing", "ai_washing_risk"),
+        ]
+        
+        row = 0
+        col = 0
+        for label, field in score_fields:
+            value = analysis.get(field)
+            if value is not None:
+                score_widget = ScoreWidget(label, value)
+                scores_grid.addWidget(score_widget, row, col)
+                col += 1
+                if col >= 2:
+                    col = 0
+                    row += 1
+        
+        layout.addLayout(scores_grid)
+        return scores_frame
+    
+    def render_animation_potential(self, animation_potential: dict) -> QFrame:
+        """Отображение потенциала анимации"""
+        frame = QFrame()
+        frame.setObjectName("resultBlock")
+        
+        layout = QVBoxLayout(frame)
+        layout.setContentsMargins(16, 12, 16, 12)
+        
+        title = QLabel("✨ Потенциал анимации")
+        title.setObjectName("sectionTitle")
+        layout.addWidget(title)
+        
+        score = animation_potential.get("score", 0)
+        score_label = QLabel(f"{score}/10")
+        score_label.setStyleSheet("font-size: 24px; font-weight: bold; color: #22d3ee; font-family: 'Courier New';")
+        layout.addWidget(score_label)
+        
+        # Прогресс-бар
+        progress = QProgressBar()
+        progress.setRange(0, 10)
+        progress.setValue(score)
+        progress.setFormat("")
+        progress.setStyleSheet("""
+            QProgressBar {
+                background-color: #0d1320;
+                border: none;
+                border-radius: 3px;
+                height: 8px;
+            }
+            QProgressBar::chunk {
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #06b6d4, stop:1 #22d3ee);
+                border-radius: 3px;
+            }
+        """)
+        layout.addWidget(progress)
+        
+        # Рекомендуемые элементы
+        recommended = animation_potential.get("recommended_elements", [])
+        if recommended:
+            rec_label = QLabel("Рекомендуемые элементы:")
+            rec_label.setStyleSheet("color: #f1f5f9; font-weight: bold; margin-top: 12px;")
+            layout.addWidget(rec_label)
+            
+            for item in recommended:
+                item_label = QLabel(f"→ {item}")
+                item_label.setWordWrap(True)
+                item_label.setStyleSheet("color: #94a3b8; margin-left: 8px;")
+                layout.addWidget(item_label)
+        
+        return frame
+    
     def show_results(self, analysis: dict, result_type: str = "text"):
         """Отображение результатов анализа"""
         # Очищаем предыдущие результаты
@@ -493,6 +636,11 @@ class MainWindow(QMainWindow):
         title.setObjectName("cardTitle")
         title.setStyleSheet("font-size: 18px; margin-bottom: 16px;")
         self.results_layout.addWidget(title)
+        
+        # Оценки и метрики (для всех типов)
+        scores_frame = self.render_scores_section(analysis)
+        if scores_frame.layout().count() > 1:  # Если есть оценки
+            self.results_layout.addWidget(scores_frame)
         
         if result_type == "text" or result_type == "parse":
             # Сильные стороны
@@ -509,6 +657,21 @@ class MainWindow(QMainWindow):
             if analysis.get("unique_offers"):
                 block = ResultBlock("⭐ Уникальные предложения", analysis["unique_offers"])
                 self.results_layout.addWidget(block)
+            
+            # Области фокуса автоматизации
+            if analysis.get("automation_focus_areas"):
+                block = ResultBlock("🤖 Области фокуса автоматизации", analysis["automation_focus_areas"])
+                self.results_layout.addWidget(block)
+            
+            # Целевые лица, принимающие решения
+            if analysis.get("decision_maker_targeting"):
+                block = ResultBlock("👥 Целевые лица, принимающие решения", analysis["decision_maker_targeting"])
+                self.results_layout.addWidget(block)
+            
+            # Потенциал анимации
+            if analysis.get("animation_potential"):
+                anim_frame = self.render_animation_potential(analysis["animation_potential"])
+                self.results_layout.addWidget(anim_frame)
             
             # Рекомендации
             if analysis.get("recommendations"):
@@ -564,15 +727,31 @@ class MainWindow(QMainWindow):
                 score_value = QLabel(f"{score}/10")
                 score_value.setStyleSheet("font-size: 32px; font-weight: bold; color: #22d3ee;")
                 
+                score_layout.addWidget(score_title)
+                score_layout.addWidget(score_value)
+                
                 if analysis.get("visual_style_analysis"):
                     score_desc = QLabel(analysis["visual_style_analysis"])
                     score_desc.setWordWrap(True)
                     score_desc.setStyleSheet("color: #94a3b8;")
                     score_layout.addWidget(score_desc)
                 
-                score_layout.addWidget(score_title)
-                score_layout.addWidget(score_value)
                 self.results_layout.addWidget(score_frame)
+            
+            # Области фокуса автоматизации
+            if analysis.get("automation_focus_areas"):
+                block = ResultBlock("🤖 Области фокуса автоматизации", analysis["automation_focus_areas"])
+                self.results_layout.addWidget(block)
+            
+            # Целевые лица, принимающие решения
+            if analysis.get("decision_maker_targeting"):
+                block = ResultBlock("👥 Целевые лица, принимающие решения", analysis["decision_maker_targeting"])
+                self.results_layout.addWidget(block)
+            
+            # Потенциал анимации
+            if analysis.get("animation_potential"):
+                anim_frame = self.render_animation_potential(analysis["animation_potential"])
+                self.results_layout.addWidget(anim_frame)
             
             # Маркетинговые инсайты
             if analysis.get("marketing_insights"):
@@ -647,6 +826,10 @@ class MainWindow(QMainWindow):
             self.show_error("Введите URL сайта")
             return
         
+        # Добавляем протокол если его нет
+        if not url.startswith(('http://', 'https://')):
+            url = 'https://' + url
+        
         self.show_loading("Загружаю и анализирую сайт...")
         
         self.current_worker = WorkerThread(api_client.parse_demo, url)
@@ -681,7 +864,9 @@ class MainWindow(QMainWindow):
             for item in result["items"]:
                 frame = QFrame()
                 frame.setObjectName("historyItem")
+                frame.setCursor(Qt.CursorShape.PointingHandCursor)
                 layout = QHBoxLayout(frame)
+                layout.setContentsMargins(12, 12, 12, 12)
                 
                 # Иконка
                 icons = {"text": "📝", "image": "🖼️", "parse": "🌐"}
@@ -717,9 +902,19 @@ class MainWindow(QMainWindow):
                 time_label = QLabel(time_str)
                 time_label.setStyleSheet("color: #64748b; font-size: 12px;")
                 
+                # Стрелка
+                arrow = QLabel("→")
+                arrow.setStyleSheet("color: #64748b; font-size: 18px;")
+                
                 layout.addWidget(icon)
                 layout.addWidget(content, stretch=1)
                 layout.addWidget(time_label)
+                layout.addWidget(arrow)
+                
+                # Делаем кликабельным
+                entry_id = item.get("id")
+                if entry_id:
+                    frame.mousePressEvent = lambda e, entry_id=entry_id: self.on_history_item_clicked(entry_id)
                 
                 self.history_layout.addWidget(frame)
         else:
@@ -729,6 +924,36 @@ class MainWindow(QMainWindow):
             self.history_layout.addWidget(empty_label)
         
         self.history_layout.addStretch()
+    
+    def on_history_item_clicked(self, entry_id: str):
+        """Обработка клика на элемент истории"""
+        self.show_loading("Загружаю запись из истории...")
+        
+        self.current_worker = WorkerThread(api_client.get_history_entry, entry_id)
+        self.current_worker.finished.connect(self.on_history_entry_loaded)
+        self.current_worker.error.connect(lambda e: self.on_error(e))
+        self.current_worker.start()
+    
+    def on_history_entry_loaded(self, entry: dict):
+        """Обработка загруженной записи истории"""
+        self.hide_loading()
+        
+        request_type = entry.get("request_type", "")
+        
+        if request_type == "text" and entry.get("full_analysis"):
+            self.show_results(entry["full_analysis"], "text")
+            # Переключаемся на вкладку результатов
+            self.stacked_widget.setCurrentIndex(0)
+        elif request_type == "image" and entry.get("full_image_analysis"):
+            self.show_results(entry["full_image_analysis"], "image")
+            self.stacked_widget.setCurrentIndex(1)
+        elif request_type == "parse" and entry.get("full_parsed_content"):
+            parsed = entry["full_parsed_content"]
+            if parsed.get("analysis"):
+                self.show_results(parsed["analysis"], "parse")
+                self.stacked_widget.setCurrentIndex(2)
+        else:
+            self.show_error("Полные данные анализа недоступны для этой записи")
     
     def clear_history(self):
         """Очистка истории"""
@@ -761,4 +986,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

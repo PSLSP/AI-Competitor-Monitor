@@ -18,6 +18,14 @@ class ParseDemoRequest(BaseModel):
     url: str = Field(..., description="URL для парсинга")
 
 
+# === Вложенные модели ===
+
+class AnimationPotential(BaseModel):
+    """Потенциал анимации"""
+    score: int = Field(0, ge=0, le=10, description="Оценка потенциала анимации (0-10)")
+    recommended_elements: List[str] = Field(default_factory=list, description="Рекомендуемые элементы для анимации")
+
+
 # === Ответы ===
 
 class CompetitorAnalysis(BaseModel):
@@ -27,6 +35,17 @@ class CompetitorAnalysis(BaseModel):
     unique_offers: List[str] = Field(default_factory=list, description="Уникальные предложения")
     recommendations: List[str] = Field(default_factory=list, description="Рекомендации")
     summary: str = Field("", description="Общее резюме")
+    
+    # Новые поля
+    design_score: Optional[int] = Field(None, ge=0, le=10, description="Оценка дизайна (0-10)")
+    trust_level: Optional[int] = Field(None, ge=0, le=10, description="Уровень доверия (0-10)")
+    ai_maturity_perception: Optional[int] = Field(None, ge=0, le=10, description="Восприятие зрелости AI (0-10)")
+    value_proposition_clarity: Optional[int] = Field(None, ge=0, le=10, description="Ясность ценностного предложения (0-10)")
+    enterprise_readiness_score: Optional[int] = Field(None, ge=0, le=10, description="Готовность к enterprise (0-10)")
+    ai_washing_risk: Optional[int] = Field(None, ge=0, le=10, description="Риск AI washing (0-10)")
+    automation_focus_areas: List[str] = Field(default_factory=list, description="Области фокуса автоматизации")
+    decision_maker_targeting: List[str] = Field(default_factory=list, description="Целевые лица, принимающие решения")
+    animation_potential: Optional[AnimationPotential] = Field(None, description="Потенциал анимации")
 
 
 class ImageAnalysis(BaseModel):
@@ -36,6 +55,17 @@ class ImageAnalysis(BaseModel):
     visual_style_score: int = Field(0, ge=0, le=10, description="Оценка визуального стиля (0-10)")
     visual_style_analysis: str = Field("", description="Анализ визуального стиля")
     recommendations: List[str] = Field(default_factory=list, description="Рекомендации")
+    
+    # Новые поля
+    design_score: Optional[int] = Field(None, ge=0, le=10, description="Оценка дизайна (0-10)")
+    trust_level: Optional[int] = Field(None, ge=0, le=10, description="Уровень доверия (0-10)")
+    ai_maturity_perception: Optional[int] = Field(None, ge=0, le=10, description="Восприятие зрелости AI (0-10)")
+    value_proposition_clarity: Optional[int] = Field(None, ge=0, le=10, description="Ясность ценностного предложения (0-10)")
+    enterprise_readiness_score: Optional[int] = Field(None, ge=0, le=10, description="Готовность к enterprise (0-10)")
+    ai_washing_risk: Optional[int] = Field(None, ge=0, le=10, description="Риск AI washing (0-10)")
+    automation_focus_areas: List[str] = Field(default_factory=list, description="Области фокуса автоматизации")
+    decision_maker_targeting: List[str] = Field(default_factory=list, description="Целевые лица, принимающие решения")
+    animation_potential: Optional[AnimationPotential] = Field(None, description="Потенциал анимации")
 
 
 class ParsedContent(BaseModel):
@@ -78,6 +108,10 @@ class HistoryItem(BaseModel):
     request_type: str  # "text", "image", "parse"
     request_summary: str
     response_summary: str
+    # Полные данные для просмотра
+    full_analysis: Optional[CompetitorAnalysis] = None
+    full_image_analysis: Optional[ImageAnalysis] = None
+    full_parsed_content: Optional[ParsedContent] = None
 
 
 class HistoryResponse(BaseModel):
