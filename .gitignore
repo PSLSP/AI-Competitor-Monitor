@@ -55,4 +55,5 @@ desktop/__pycache__/
 desktop/*.spec
 
 # Documentation temp files
+documents/
 documents/~$*
